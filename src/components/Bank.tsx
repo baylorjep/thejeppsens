@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
-import { Check, Crown, Dices, GripVertical, Landmark, Minus, Play, Plus, RotateCcw, Undo2, UserPlus, X } from 'lucide-react';
+import { Check, ChevronLeft, Crown, Dices, GripVertical, Landmark, Minus, Play, Plus, RotateCcw, Undo2, UserPlus, X } from 'lucide-react';
 import Confetti from 'react-confetti';
 import { canBank, canRoll, replay, standings, undoTap, SAFE_ROLLS, type BankEvent, type BankGame, type BankPlayer, type Roll } from '@/lib/bank';
 import css from './Bank.module.css';
@@ -27,6 +27,8 @@ function load(): Saved {
 
 export default function Bank() {
   const [saved, setSaved] = useState(load);
+  const [stage, setStage] = useState<'welcome' | 'leaving' | 'setup'>(saved.game ? 'setup' : 'welcome');
+  const logoRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch {}
@@ -37,13 +39,22 @@ export default function Bank() {
 
   if (!game) {
     return (
-      <Setup
-        players={players}
-        rounds={rounds}
-        onPlayers={(update) => setSaved((s) => ({ ...s, players: update(s.players) }))}
-        onRounds={(update) => setSaved((s) => ({ ...s, rounds: Math.min(50, Math.max(1, update(s.rounds))) }))}
-        onStart={start}
-      />
+      <>
+        {stage !== 'welcome' && (
+          <Setup
+            logoRef={logoRef}
+            onBack={() => setStage('welcome')}
+            players={players}
+            rounds={rounds}
+            onPlayers={(update) => setSaved((s) => ({ ...s, players: update(s.players) }))}
+            onRounds={(update) => setSaved((s) => ({ ...s, rounds: Math.min(50, Math.max(1, update(s.rounds))) }))}
+            onStart={start}
+          />
+        )}
+        {stage !== 'setup' && (
+          <Welcome logoRef={logoRef} leaving={stage === 'leaving'} onStart={() => setStage('leaving')} onGone={() => setStage('setup')} />
+        )}
+      </>
     );
   }
 
@@ -57,9 +68,104 @@ export default function Bank() {
   );
 }
 
+/* ───────────────────────── Welcome ───────────────────────── */
+
+const PIPS: Record<number, [number, number][]> = {
+  1: [[32, 32]],
+  2: [[18, 18], [46, 46]],
+  3: [[18, 18], [32, 32], [46, 46]],
+  4: [[18, 18], [46, 18], [18, 46], [46, 46]],
+  5: [[18, 18], [46, 18], [32, 32], [18, 46], [46, 46]],
+  6: [[18, 18], [18, 32], [18, 46], [46, 18], [46, 32], [46, 46]],
+};
+
+function BigDie({ face, color, edge, ref }: { face: number; color: string; edge: string; ref: RefObject<SVGGElement | null> }) {
+  return (
+    <g ref={ref} className={css.die}>
+      <rect y="7" width="64" height="64" rx="15" fill="#063c31" />
+      <rect y="5" width="64" height="64" rx="15" fill={edge} />
+      <rect width="64" height="64" rx="15" fill={color} />
+      {PIPS[face].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="6.2" fill="#0b5d4b" />)}
+    </g>
+  );
+}
+
+/** Title screen. On start the dice roll away and the title lands on the setup logo underneath. */
+function Welcome({ logoRef, leaving, onStart, onGone }: {
+  logoRef: RefObject<HTMLSpanElement | null>;
+  leaving: boolean;
+  onStart: () => void;
+  onGone: () => void;
+}) {
+  const [faces, setFaces] = useState([3, 4]);
+  const screen = useRef<HTMLDivElement>(null);
+  const white = useRef<SVGGElement>(null);
+  const gold = useRef<SVGGElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const gone = useRef(onGone);
+  useEffect(() => { gone.current = onGone; }, [onGone]);
+
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gone.current();
+      return;
+    }
+    const from = title.current!.getBoundingClientRect();
+    const to = logoRef.current!.getBoundingClientRect();
+    const box = white.current!.getBoundingClientRect();
+    const away = Math.max(190, (window.innerWidth * 90) / box.width); // in die units, clear of the widest screen
+    const keep = { fill: 'both' as const };
+    const roll = (x: number, spin: number): Keyframe[] => [
+      { transform: 'none', easing: 'cubic-bezier(.3,0,.6,1)' },
+      { transform: `translate(0px, -34px) rotate(${spin * 0.3}deg)`, offset: 0.28, easing: 'cubic-bezier(.5,0,.9,.6)' },
+      { transform: `translate(${x}px, 110px) rotate(${spin}deg)` },
+    ];
+    const moves = [
+      white.current!.animate(roll(-away, -400), { duration: 720, ...keep }),
+      gold.current!.animate(roll(away, 400), { duration: 720, delay: 70, ...keep }),
+      button.current!.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(24px)' }], { duration: 220, easing: 'ease-in', ...keep }),
+      title.current!.animate(
+        [{ transform: 'none' }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.height / from.height})` }],
+        { duration: 560, delay: 380, easing: 'cubic-bezier(.65,0,.2,1)', ...keep },
+      ),
+      screen.current!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 900, easing: 'ease-out', ...keep }),
+    ];
+    const flip = setInterval(() => setFaces([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 90);
+    moves[4].onfinish = () => gone.current();
+    return () => {
+      clearInterval(flip);
+      for (const move of moves) move.cancel();
+    };
+  }, [leaving, logoRef]);
+
+  return (
+    <div ref={screen} className={`${css.screen} ${css.safe} ${leaving ? css.leaving : ''}`}>
+      <div className={`${css.frame} ${css.hello}`}>
+        <header className={css.top}>
+          <Link href="/" className={css.icon} aria-label="Home"><X size={22} /></Link>
+        </header>
+        <svg className={css.dice} viewBox="0 0 390 540" aria-hidden="true">
+          <g className={css.drop} style={{ animationDelay: '120ms' }}>
+            <g transform="translate(296 388) rotate(14) scale(3.75) translate(-32 -32)"><BigDie ref={gold} face={faces[1]} color="#ffd166" edge="#d9a93a" /></g>
+          </g>
+          <g className={css.drop}>
+            <g transform="translate(140 196) rotate(-13) scale(4.06) translate(-32 -32)"><BigDie ref={white} face={faces[0]} color="#fff" edge="#b5cfc7" /></g>
+          </g>
+        </svg>
+        <h1 ref={title} className={css.title}>Bank</h1>
+        <button ref={button} className={css.primary} disabled={leaving} style={leaving ? { opacity: 1 } : undefined} onClick={() => { buzz([12, 60, 12, 60, 20]); onStart(); }}>Start</button>
+      </div>
+    </div>
+  );
+}
+
 /* ───────────────────────── Setup ───────────────────────── */
 
-function Setup({ players, rounds, onPlayers, onRounds, onStart }: {
+function Setup({ logoRef, onBack, players, rounds, onPlayers, onRounds, onStart }: {
+  logoRef: RefObject<HTMLSpanElement | null>;
+  onBack: () => void;
   players: BankPlayer[];
   rounds: number;
   onPlayers: (update: (p: BankPlayer[]) => BankPlayer[]) => void;
@@ -113,10 +219,10 @@ function Setup({ players, rounds, onPlayers, onRounds, onStart }: {
     <div className={`${css.screen} ${css.safe}`}>
       <div className={css.frame}>
         <header className={css.top}>
-          <Link href="/" className={css.icon} aria-label="Home"><X size={22} /></Link>
+          <button className={css.icon} aria-label="Back" onClick={onBack}><ChevronLeft size={24} /></button>
         </header>
 
-        <h1 className={css.logo}><Landmark size={40} strokeWidth={2.4} aria-hidden />Bank</h1>
+        <h1 className={css.logo}><Landmark size={40} strokeWidth={2.4} aria-hidden /><span ref={logoRef}>Bank</span></h1>
 
         <form className={css.add} onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input
@@ -325,7 +431,7 @@ function Table({ game, onEvents, onExit, onAgain }: {
 
   return (
     <div className={`${css.screen} ${mood}`}>
-      <div className={css.frame}>
+      <div className={`${css.frame} ${css.table}`}>
         <header className={css.top}>
           <button className={css.icon} aria-label="End game" onClick={() => setLeaving(true)}><X size={22} /></button>
           <span className={css.round} aria-label={`Round ${s.round} of ${rounds}`}>{s.round}<i>/{rounds}</i></span>
@@ -465,7 +571,7 @@ function Results({ players, scores, onUndo, onAgain, onEdit }: {
   return (
     <div className={`${css.screen} ${css.gold}`}>
       {!calm && <Confetti width={size.w} height={size.h} recycle={false} numberOfPieces={260} colors={COLORS} />}
-      <div className={css.frame}>
+      <div className={`${css.frame} ${css.podium}`}>
         <header className={css.top}>
           <span />
           <button className={css.icon} aria-label="Undo" onClick={onUndo}><Undo2 size={22} /></button>
