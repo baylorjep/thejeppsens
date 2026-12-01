@@ -20,6 +20,7 @@ export default function Header() {
   const miniGames = [
     { name: 'Cliplash', href: 'https://scene-it-baylor.vercel.app/host', external: true },
     { name: 'Movie Trivia', href: 'https://scene-it-baylor.vercel.app/host', external: true },
+    { name: 'Bank', href: '/bank' },
     { name: 'Bracket', href: '/bracket' },
     { name: 'Keep 4', href: '/keep4' },
     { name: 'Deal or No Deal', href: 'https://ballornoball.vercel.app', external: true }

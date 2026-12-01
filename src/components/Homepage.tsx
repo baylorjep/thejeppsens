@@ -258,6 +258,10 @@ export default function Homepage() {
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm font-medium text-gray-700 hover:border-gray-400 transition-colors">
               Movie Trivia <ExternalLink className="h-3.5 w-3.5 text-gray-400" />
             </a>
+            <Link href="/bank"
+              className="rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm font-medium text-gray-700 hover:border-gray-400 transition-colors">
+              Bank
+            </Link>
             <Link href="/bracket"
               className="rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm font-medium text-gray-700 hover:border-gray-400 transition-colors">
               Tournament Bracket
