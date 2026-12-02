@@ -1,17 +1,18 @@
-import Header from '@/components/Header';
-import BracketBuilder from '@/components/BracketBuilder';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import BracketLoader from '@/components/BracketLoader';
 
 export const metadata: Metadata = {
-  title: 'Baylor & Isabel - Bracket',
-  description: 'Build a bracket to settle it once and for all.',
+  title: 'Bracket',
+  description: 'Build a bracket and settle it one matchup at a time.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#1b2f6e',
 };
 
 export default function BracketPage() {
-  return (
-    <main className="min-h-screen">
-      <Header />
-      <BracketBuilder />
-    </main>
-  );
-} 
+  return <BracketLoader />;
+}
